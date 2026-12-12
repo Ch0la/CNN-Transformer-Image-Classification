@@ -1,0 +1,10 @@
+# Preuzeti skup podataka
+/data/
+
+# Privremeni Python fajlovi
+__pycache__/
+*.py[cod]
+
+# Lokalno Python okruzenje
+.venv/
+venv/
