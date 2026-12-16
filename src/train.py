@@ -94,7 +94,7 @@ def main():
     )
     print(f"Using device: {device}")
 
-    train_loader, val_loader, _ = get_dataloaders(
+    train_loader, val_loader, test_loader = get_dataloaders(
         data_dir=args.data_dir,
         batch_size=args.batch_size,
     )
@@ -145,6 +145,11 @@ def main():
     torch.save(model.state_dict(), checkpoint_path)
     print(f"Saved training results to {results_path}")
     print(f"Saved model weights to {checkpoint_path}")
+
+    test_loss, test_accuracy = validate(
+        model, test_loader, loss_function, device
+    )
+    print(f"Test loss: {test_loss:.4f}, accuracy: {test_accuracy:.2%}")
 
 
 if __name__ == "__main__":
