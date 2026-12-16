@@ -1,4 +1,6 @@
 import argparse
+import csv
+from pathlib import Path
 
 import torch
 from torch import nn
@@ -60,6 +62,16 @@ def parse_args():
     parser.add_argument("--batch-size", type=int, default=64, help="Training batch size.")
     parser.add_argument("--learning-rate", type=float, default=0.001)
     parser.add_argument(
+        "--results-csv",
+        default="output/checkpoints/training_results.csv",
+        help="File for per-epoch training and validation metrics.",
+    )
+    parser.add_argument(
+        "--checkpoint-path",
+        default="output/checkpoints/cnn_checkpoint.pth",
+        help="File for the trained model weights.",
+    )
+    parser.add_argument(
         "--device",
         choices=("auto", "cpu", "cuda"),
         default="auto",
@@ -90,18 +102,49 @@ def main():
     loss_function = nn.CrossEntropyLoss()
     optimizer = torch.optim.Adam(model.parameters(), lr=args.learning_rate)
 
-    for epoch in range(1, args.epochs + 1):
-        train_loss, train_accuracy = train_one_epoch(
-            model, train_loader, loss_function, optimizer, device
+    results_path = Path(args.results_csv)
+    checkpoint_path = Path(args.checkpoint_path)
+    results_path.parent.mkdir(parents=True, exist_ok=True)
+    checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
+
+    with results_path.open("w", newline="", encoding="utf-8") as results_file:
+        results_writer = csv.DictWriter(
+            results_file,
+            fieldnames=(
+                "epoch",
+                "train_loss",
+                "train_accuracy",
+                "val_loss",
+                "val_accuracy",
+            ),
         )
-        val_loss, val_accuracy = validate(
-            model, val_loader, loss_function, device
-        )
-        print(
-            f"Epoch {epoch}/{args.epochs} "
-            f"- train loss: {train_loss:.4f}, accuracy: {train_accuracy:.2%} "
-            f"- val loss: {val_loss:.4f}, accuracy: {val_accuracy:.2%}"
-        )
+        results_writer.writeheader()
+
+        for epoch in range(1, args.epochs + 1):
+            train_loss, train_accuracy = train_one_epoch(
+                model, train_loader, loss_function, optimizer, device
+            )
+            val_loss, val_accuracy = validate(
+                model, val_loader, loss_function, device
+            )
+            results_writer.writerow(
+                {
+                    "epoch": epoch,
+                    "train_loss": train_loss,
+                    "train_accuracy": train_accuracy,
+                    "val_loss": val_loss,
+                    "val_accuracy": val_accuracy,
+                }
+            )
+            print(
+                f"Epoch {epoch}/{args.epochs} "
+                f"- train loss: {train_loss:.4f}, accuracy: {train_accuracy:.2%} "
+                f"- val loss: {val_loss:.4f}, accuracy: {val_accuracy:.2%}"
+            )
+
+    torch.save(model.state_dict(), checkpoint_path)
+    print(f"Saved training results to {results_path}")
+    print(f"Saved model weights to {checkpoint_path}")
 
 
 if __name__ == "__main__":
