@@ -7,6 +7,7 @@ from torch import nn
 
 from src.data.dataset import get_dataloaders
 from src.models.cnn import SimpleCNN
+from src.models.cnn_transformer import CNNTransformer
 
 
 def train_one_epoch(model, data_loader, loss_function, optimizer, device):
@@ -91,7 +92,15 @@ def _save_checkpoint(checkpoint_path, model, optimizer, completed_epoch, args):
 
 
 def parse_args():
-    parser = argparse.ArgumentParser(description="Train the CIFAR-10 CNN.")
+    parser = argparse.ArgumentParser(
+        description="Train a CIFAR-10 CNN or CNN-Transformer."
+    )
+    parser.add_argument(
+        "--model",
+        choices=("cnn", "cnn-transformer"),
+        default="cnn",
+        help="Model architecture to train (default: cnn).",
+    )
     parser.add_argument("--data-dir", default="data", help="Directory for CIFAR-10 data.")
     parser.add_argument(
         "--epochs",
@@ -108,13 +117,14 @@ def parse_args():
     )
     parser.add_argument(
         "--results-csv",
-        default="output/checkpoints/training_results.csv",
-        help="File for per-epoch training and validation metrics.",
+        help=(
+            "File for per-epoch training and validation metrics "
+            "(defaults to a model-specific file)."
+        ),
     )
     parser.add_argument(
         "--checkpoint-path",
-        default="output/checkpoints/cnn_checkpoint.pth",
-        help="File for the trained model weights.",
+        help="File for the trained model weights (defaults to a model-specific file).",
     )
     parser.add_argument(
         "--device",
@@ -122,7 +132,24 @@ def parse_args():
         default="auto",
         help="Training device; auto selects CUDA when available.",
     )
-    return parser.parse_args()
+    args = parser.parse_args()
+
+    model_output_defaults = {
+        "cnn": (
+            "output/checkpoints/training_results.csv",
+            "output/checkpoints/cnn_checkpoint.pth",
+        ),
+        "cnn-transformer": (
+            "output/checkpoints/cnn_transformer_training_results.csv",
+            "output/checkpoints/cnn_transformer_checkpoint.pth",
+        ),
+    }
+    default_results_csv, default_checkpoint_path = model_output_defaults[args.model]
+    if args.results_csv is None:
+        args.results_csv = default_results_csv
+    if args.checkpoint_path is None:
+        args.checkpoint_path = default_checkpoint_path
+    return args
 
 
 def main():
@@ -143,7 +170,8 @@ def main():
         data_dir=args.data_dir,
         batch_size=args.batch_size,
     )
-    model = SimpleCNN().to(device)
+    model_class = SimpleCNN if args.model == "cnn" else CNNTransformer
+    model = model_class().to(device)
     loss_function = nn.CrossEntropyLoss()
     optimizer = torch.optim.Adam(model.parameters(), lr=args.learning_rate)
 
