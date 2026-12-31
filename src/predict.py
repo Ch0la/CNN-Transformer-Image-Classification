@@ -5,10 +5,16 @@ import torch
 
 from src.data.dataset import get_dataloaders
 from src.models.cnn import SimpleCNN
+from src.models.cnn_transformer import CNNTransformer
 
+MODELI = {
+    "cnn": (SimpleCNN, "output/checkpoints/cnn_checkpoint.pth"),
+    "cnn-transformer": (CNNTransformer, "output/checkpoints/cnn_transformer_checkpoint.pth")
+}
 
 def parse_args():
     parser = argparse.ArgumentParser(description="Predict one CIFAR-10 validation image.")
+    parser.add_argument("--model", choices = tuple(MODELI), default = "cnn")
     parser.add_argument(
         "--index",
         type=int,
@@ -18,7 +24,7 @@ def parse_args():
     parser.add_argument("--data-dir", default="data", help="Directory for CIFAR-10 data.")
     parser.add_argument(
         "--checkpoint-path",
-        default="output/checkpoints/cnn_checkpoint.pth",
+        default=None,
         help="File containing the trained model weights.",
     )
     parser.add_argument(
@@ -32,7 +38,8 @@ def parse_args():
 
 def main():
     args = parse_args()
-    checkpoint_path = Path(args.checkpoint_path)
+    model_class, zadana_putanja = MODELI[args.model]
+    checkpoint_path = Path(args.checkpoint_path or zadana_putanja)
     if not checkpoint_path.is_file():
         raise SystemExit(f"Checkpoint not found at {checkpoint_path}.")
     if args.index < 0:
@@ -54,7 +61,7 @@ def main():
             f"the validation subset contains {len(val_loader.dataset)} samples."
         )
 
-    model = SimpleCNN().to(device)
+    model = model_class().to(device)
     checkpoint = torch.load(checkpoint_path, map_location=device)
     if isinstance(checkpoint, dict) and "model_state_dict" in checkpoint:
         state_dict = checkpoint["model_state_dict"]
